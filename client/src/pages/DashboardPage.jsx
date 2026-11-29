@@ -61,22 +61,16 @@ export function DashboardPage() {
     }
   }, [user]);
 
-  const isOwnerOrAdmin = user && (user.role === 'owner' || user.role === 'admin');
+  const isOwnerOrAdmin = Boolean(user);
 
   const fetchData = async () => {
     if (!user) return;
     setLoading(true);
     try {
-      if (isOwnerOrAdmin) {
-        const [hRes, inqRes] = await Promise.all([apiRequest('/owner/houses'), apiRequest('/owner/inquiries')]);
-        setHouses(hRes.data || []);
-        setBookings(inqRes.data?.bookings || []);
-        setMessages(inqRes.data?.messages || []);
-      } else {
-        const myRes = await apiRequest('/my/inquiries');
-        setBookings(myRes.data?.bookings || []);
-        setMessages(myRes.data?.messages || []);
-      }
+      const [hRes, inqRes] = await Promise.all([apiRequest('/owner/houses'), apiRequest('/owner/inquiries')]);
+      setHouses(hRes.data || []);
+      setBookings(inqRes.data?.bookings || []);
+      setMessages(inqRes.data?.messages || []);
     } catch (err) {
       toast({ title: 'Load error', description: err.message, type: 'error' });
     } finally {
@@ -193,8 +187,8 @@ export function DashboardPage() {
             </p>
           </div>
           {isOwnerOrAdmin && (
-            <Button variant="accent" className="gap-2" onClick={() => navigate('/post-property')}>
-              <PlusCircle className="h-4 w-4" />
+            <Button variant="outline" className="gap-2 bg-white text-forest border-white hover:bg-mint hover:text-forest font-semibold" onClick={() => navigate('/post-property')}>
+              <PlusCircle className="h-4 w-4 text-primary" />
               Post New Property
             </Button>
           )}
@@ -205,10 +199,10 @@ export function DashboardPage() {
         {/* KPI Row */}
         {isOwnerOrAdmin && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard icon={<Building2 className="h-5 w-5 text-accent-dark" />} label="My Listings" value={houses.length} />
-            <StatCard icon={<Eye className="h-5 w-5 text-accent-dark" />} label="Total Views" value={totalViews} />
-            <StatCard icon={<Calendar className="h-5 w-5 text-accent-dark" />} label="Visit Requests" value={bookings.length} />
-            <StatCard icon={<MessageSquare className="h-5 w-5 text-accent-dark" />} label="Inquiries" value={messages.length} />
+            <StatCard icon={<Building2 className="h-5 w-5 text-primary" />} label="My Listings" value={houses.length} />
+            <StatCard icon={<Eye className="h-5 w-5 text-primary" />} label="Total Views" value={totalViews} />
+            <StatCard icon={<Calendar className="h-5 w-5 text-primary" />} label="Visit Requests" value={bookings.length} />
+            <StatCard icon={<MessageSquare className="h-5 w-5 text-primary" />} label="Inquiries" value={messages.length} />
           </div>
         )}
 
@@ -437,7 +431,7 @@ export function DashboardPage() {
             <Card className="max-w-xl">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <User className="h-5 w-5 text-accent-dark" /> Profile Details
+                  <User className="h-5 w-5 text-primary" /> Profile Details
                 </CardTitle>
               </CardHeader>
               <CardContent>

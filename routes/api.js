@@ -1,8 +1,8 @@
 /* =========================================================
  * Negombo House Rentals / Rent House – Marketplace API Routes
- * Compatible with sql.js & existing endpoints while adding
- * auth, owner dashboard, multi-image uploads, search,
- * favorites, and admin moderation.
+ * Port 3000: Public browsing + authenticated user actions
+ * (Post property, Rent/Book, Buy/Inquire, Favorites, Dashboard).
+ * Admin routes are isolated on port 4000 (routes/adminApi.js).
  * ========================================================= */
 
 const express = require('express');
@@ -12,9 +12,8 @@ const path = require('path');
 const fs = require('fs');
 const router = express.Router();
 const { getDb, saveDb } = require('../db/database');
-const { signToken, authenticate, optionalAuth, requireRole } = require('../middleware/auth');
+const { signToken, authenticate, optionalAuth } = require('../middleware/auth');
 
-// ── File Upload Configuration (Multer) ───────────────────────
 const uploadDir = path.join(__dirname, '..', 'public', 'uploads', 'properties');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -39,7 +38,6 @@ const upload = multer({
   },
 });
 
-// ── Validation & Query Helpers ───────────────────────────────
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
@@ -96,18 +94,17 @@ function getUserFavSet(userId) {
 }
 
 // ═════════════════════════════════════════════════════════════
-// AUTHENTICATION ROUTES
+// USER AUTHENTICATION (Unified Member Account — No Role Split)
 // ═════════════════════════════════════════════════════════════
 
 router.post('/auth/register', (req, res) => {
   try {
-    const { name, email, phone, password, role, district } = req.body;
+    const { name, email, phone, password, district } = req.body;
     const errors = [];
     if (!name || name.trim().length < 2) errors.push('Name must be at least 2 characters.');
     if (!email || !isValidEmail(email)) errors.push('Valid email address is required.');
     if (!password || password.length < 6) errors.push('Password must be at least 6 characters.');
 
-    const cleanRole = role === 'owner' ? 'owner' : 'buyer';
     if (errors.length > 0) {
       return res.status(400).json({ success: false, error: errors[0], errors });
     }
@@ -122,8 +119,8 @@ router.post('/auth/register', (req, res) => {
     const db = getDb();
     db.run(
       `INSERT INTO users (name, email, phone, password_hash, role, district)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [sanitize(name), normalizedEmail, sanitize(phone || ''), hash, cleanRole, sanitize(district || 'Gampaha')]
+       VALUES (?, ?, ?, ?, 'user', ?)`,
+      [sanitize(name), normalizedEmail, sanitize(phone || ''), hash, sanitize(district || 'Gampaha')]
     );
     saveDb();
 
@@ -143,19 +140,22 @@ router.post('/auth/register', (req, res) => {
 router.post('/auth/login', (req, res) => {
   try {
     const { email, password } = req.body;
-    if (!password) {
-      return res.status(400).json({ success: false, error: 'Password is required.' });
+    if (!email || !password) {
+      return res.status(400).json({ success: false, error: 'Email and password are required.' });
     }
 
-    // Support legacy password-only admin login or email+password login
-    let lookupEmail = (email || '').trim().toLowerCase();
-    if (!lookupEmail || lookupEmail === 'admin') {
-      lookupEmail = 'admin@negomborentals.lk';
-    }
-
+    const lookupEmail = email.trim().toLowerCase();
     const userRow = queryOne('SELECT * FROM users WHERE LOWER(email) = ?', [lookupEmail]);
+
     if (!userRow || !bcrypt.compareSync(password, userRow.password_hash)) {
       return res.status(401).json({ success: false, error: 'Invalid email or password.' });
+    }
+
+    if (userRow.role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        error: 'Administrators must sign in through the separate Admin Panel.',
+      });
     }
 
     if (!userRow.is_active) {
@@ -221,7 +221,7 @@ router.put('/auth/profile', authenticate, (req, res) => {
 });
 
 // ═════════════════════════════════════════════════════════════
-// PUBLIC MARKETPLACE PROPERTY ROUTES
+// PUBLIC MARKETPLACE PROPERTY BROWSING
 // ═════════════════════════════════════════════════════════════
 
 router.get('/houses/locations', (req, res) => {
@@ -284,27 +284,22 @@ router.get('/houses', optionalAuth, (req, res) => {
       where.push('LOWER(h.listing_type) = ?');
       params.push(listing_type.toLowerCase());
     }
-
     if (property_type && property_type !== 'all') {
       where.push('LOWER(h.property_type) = ?');
       params.push(property_type.toLowerCase());
     }
-
     if (category && category !== 'all') {
       where.push('LOWER(h.category) = ?');
       params.push(category.toLowerCase());
     }
-
     if (district && district !== 'all') {
       where.push('LOWER(h.district) = ?');
       params.push(district.toLowerCase());
     }
-
     if (city && city !== 'all') {
       where.push('LOWER(h.city) = ?');
       params.push(city.toLowerCase());
     }
-
     if (min_price !== undefined && min_price !== '') {
       const val = Number(min_price);
       if (!isNaN(val)) {
@@ -312,7 +307,6 @@ router.get('/houses', optionalAuth, (req, res) => {
         params.push(val);
       }
     }
-
     if (max_price !== undefined && max_price !== '') {
       const val = Number(max_price);
       if (!isNaN(val)) {
@@ -320,7 +314,6 @@ router.get('/houses', optionalAuth, (req, res) => {
         params.push(val);
       }
     }
-
     if (bedrooms && bedrooms !== 'all') {
       const beds = parseInt(bedrooms, 10);
       if (!isNaN(beds)) {
@@ -328,7 +321,6 @@ router.get('/houses', optionalAuth, (req, res) => {
         params.push(beds);
       }
     }
-
     if (bathrooms && bathrooms !== 'all') {
       const baths = parseInt(bathrooms, 10);
       if (!isNaN(baths)) {
@@ -336,22 +328,18 @@ router.get('/houses', optionalAuth, (req, res) => {
         params.push(baths);
       }
     }
-
     if (furnishing && furnishing !== 'all') {
       where.push('LOWER(h.furnishing) = ?');
       params.push(furnishing.toLowerCase());
     }
-
     if (parking === '1' || parking === 'true') {
       where.push('h.has_parking = 1');
     }
-
     if (featured === '1' || featured === 'true') {
       where.push('h.is_featured = 1');
     }
 
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-
     let orderBy = 'h.is_featured DESC, h.id DESC';
     if (sort === 'price_asc') orderBy = 'h.price ASC';
     else if (sort === 'price_desc') orderBy = 'h.price DESC';
@@ -362,13 +350,10 @@ router.get('/houses', optionalAuth, (req, res) => {
     const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 24));
     const offset = (pageNum - 1) * limitNum;
 
-    const totalRow = queryOne(`SELECT COUNT(*) AS total FROM houses h ${whereSql}`, params);
-    const total = totalRow?.total || 0;
+    const total = queryOne(`SELECT COUNT(*) AS total FROM houses h ${whereSql}`, params)?.total || 0;
 
     const houses = queryAll(
-      `SELECT h.*,
-              u.name AS owner_name,
-              u.phone AS owner_phone,
+      `SELECT h.*, u.name AS owner_name, u.phone AS owner_phone,
               (SELECT image_url FROM house_images WHERE house_id = h.id ORDER BY is_primary DESC, sort_order ASC, id ASC LIMIT 1) AS thumbnail
        FROM houses h
        LEFT JOIN users u ON h.owner_id = u.id
@@ -379,17 +364,10 @@ router.get('/houses', optionalAuth, (req, res) => {
     );
 
     const favSet = getUserFavSet(req.user?.id);
-    const formatted = houses.map(h => formatHouseRow(h, favSet));
-
     res.json({
       success: true,
-      data: formatted,
-      pagination: {
-        total,
-        page: pageNum,
-        limit: limitNum,
-        totalPages: Math.max(1, Math.ceil(total / limitNum)),
-      },
+      data: houses.map(h => formatHouseRow(h, favSet)),
+      pagination: { total, page: pageNum, limit: limitNum, totalPages: Math.max(1, Math.ceil(total / limitNum)) },
     });
   } catch (err) {
     console.error('Error fetching houses:', err);
@@ -411,7 +389,6 @@ router.get('/houses/:id', optionalAuth, (req, res) => {
     );
     if (!house) return res.status(404).json({ success: false, error: 'House not found.' });
 
-    // Increment view counter unless skipped
     if (req.query.skipView !== '1') {
       const db = getDb();
       db.run('UPDATE houses SET views = COALESCE(views, 0) + 1 WHERE id = ?', [id]);
@@ -425,13 +402,7 @@ router.get('/houses/:id', optionalAuth, (req, res) => {
     );
     const favSet = getUserFavSet(req.user?.id);
 
-    res.json({
-      success: true,
-      data: {
-        ...formatHouseRow(house, favSet),
-        images,
-      },
-    });
+    res.json({ success: true, data: { ...formatHouseRow(house, favSet), images } });
   } catch (err) {
     console.error('Error fetching house:', err);
     res.status(500).json({ success: false, error: 'Failed to fetch house details.' });
@@ -439,7 +410,7 @@ router.get('/houses/:id', optionalAuth, (req, res) => {
 });
 
 // ═════════════════════════════════════════════════════════════
-// FAVORITES ROUTES
+// LOGGED-IN USER ACTIONS (Favorites, Post/Edit/Delete, Rent/Buy)
 // ═════════════════════════════════════════════════════════════
 
 router.get('/favorites', authenticate, (req, res) => {
@@ -456,7 +427,6 @@ router.get('/favorites', authenticate, (req, res) => {
     const favSet = new Set(rows.map(r => r.id));
     res.json({ success: true, data: rows.map(r => formatHouseRow(r, favSet)) });
   } catch (err) {
-    console.error('Favorites error:', err);
     res.status(500).json({ success: false, error: 'Failed to fetch favorites.' });
   }
 });
@@ -465,38 +435,26 @@ router.post('/favorites/:houseId', authenticate, (req, res) => {
   try {
     const houseId = parseInt(req.params.houseId, 10);
     if (isNaN(houseId)) return res.status(400).json({ success: false, error: 'Invalid property ID.' });
-
-    const existsHouse = queryOne('SELECT id FROM houses WHERE id = ?', [houseId]);
-    if (!existsHouse) return res.status(404).json({ success: false, error: 'Property not found.' });
-
     const db = getDb();
     const existingFav = queryOne('SELECT id FROM favorites WHERE user_id = ? AND house_id = ?', [
       req.user.id,
       houseId,
     ]);
-
     let favorited = false;
     if (existingFav) {
       db.run('DELETE FROM favorites WHERE id = ?', [existingFav.id]);
-      favorited = false;
     } else {
       db.run('INSERT INTO favorites (user_id, house_id) VALUES (?, ?)', [req.user.id, houseId]);
       favorited = true;
     }
     saveDb();
-
     res.json({ success: true, favorited });
   } catch (err) {
-    console.error('Toggle favorite error:', err);
     res.status(500).json({ success: false, error: 'Failed to update favorite.' });
   }
 });
 
-// ═════════════════════════════════════════════════════════════
-// IMAGE UPLOAD & OWNER PROPERTY MANAGEMENT
-// ═════════════════════════════════════════════════════════════
-
-router.post('/upload', authenticate, requireRole('owner', 'admin'), upload.array('images', 10), (req, res) => {
+router.post('/upload', authenticate, upload.array('images', 10), (req, res) => {
   try {
     const files = (req.files || []).map(f => ({
       url: `/uploads/properties/${f.filename}`,
@@ -505,18 +463,15 @@ router.post('/upload', authenticate, requireRole('owner', 'admin'), upload.array
     }));
     res.status(201).json({ success: true, files });
   } catch (err) {
-    console.error('Upload error:', err);
     res.status(400).json({ success: false, error: err.message || 'Failed to upload images.' });
   }
 });
 
-router.get('/owner/houses', authenticate, requireRole('owner', 'admin'), (req, res) => {
+router.get('/owner/houses', authenticate, (req, res) => {
   try {
     const houses = queryAll(
       `SELECT h.*,
-              (SELECT image_url FROM house_images WHERE house_id = h.id ORDER BY is_primary DESC, sort_order ASC, id ASC LIMIT 1) AS thumbnail,
-              (SELECT COUNT(*) FROM bookings WHERE house_id = h.id) AS bookings_count,
-              (SELECT COUNT(*) FROM messages WHERE house_id = h.id) AS messages_count
+              (SELECT image_url FROM house_images WHERE house_id = h.id ORDER BY is_primary DESC, sort_order ASC, id ASC LIMIT 1) AS thumbnail
        FROM houses h
        WHERE h.owner_id = ?
        ORDER BY h.id DESC`,
@@ -524,12 +479,11 @@ router.get('/owner/houses', authenticate, requireRole('owner', 'admin'), (req, r
     );
     res.json({ success: true, data: houses.map(h => formatHouseRow(h)) });
   } catch (err) {
-    console.error('Owner houses error:', err);
     res.status(500).json({ success: false, error: 'Failed to fetch your properties.' });
   }
 });
 
-router.post('/owner/houses', authenticate, requireRole('owner', 'admin'), (req, res) => {
+router.post('/owner/houses', authenticate, (req, res) => {
   try {
     const b = req.body;
     if (!b.title || b.title.trim().length < 3) {
@@ -557,7 +511,7 @@ router.post('/owner/houses', authenticate, requireRole('owner', 'admin'), (req, 
         district, city, area, address, location, google_link,
         latitude, longitude, price, currency, advance_payment, price_negotiable,
         facilities_json, status, is_featured
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
       [
         req.user.id,
         sanitize(b.title),
@@ -589,13 +543,10 @@ router.post('/owner/houses', authenticate, requireRole('owner', 'admin'), (req, 
         b.price_negotiable ? 1 : 0,
         facilitiesJson,
         status,
-        req.user.role === 'admin' && b.is_featured ? 1 : 0,
       ]
     );
 
-    const idRow = queryOne('SELECT last_insert_rowid() AS id');
-    const houseId = idRow.id;
-
+    const houseId = queryOne('SELECT last_insert_rowid() AS id').id;
     const images = Array.isArray(b.images) ? b.images : [];
     images.forEach((img, idx) => {
       const url = typeof img === 'string' ? img : img.image_url || img.url;
@@ -615,21 +566,18 @@ router.post('/owner/houses', authenticate, requireRole('owner', 'admin'), (req, 
   }
 });
 
-router.put('/owner/houses/:id', authenticate, requireRole('owner', 'admin'), (req, res) => {
+router.put('/owner/houses/:id', authenticate, (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ success: false, error: 'Invalid property ID.' });
-
     const existing = queryOne('SELECT * FROM houses WHERE id = ?', [id]);
     if (!existing) return res.status(404).json({ success: false, error: 'Property not found.' });
-
-    if (req.user.role !== 'admin' && existing.owner_id !== req.user.id) {
+    if (existing.owner_id !== req.user.id) {
       return res.status(403).json({ success: false, error: 'You can only edit your own properties.' });
     }
 
     const b = req.body;
     const db = getDb();
-
     const district = sanitize(b.district !== undefined ? b.district : existing.district);
     const city = sanitize(b.city !== undefined ? b.city : existing.city);
     const area = sanitize(b.area !== undefined ? b.area : existing.area);
@@ -637,14 +585,8 @@ router.put('/owner/houses/:id', authenticate, requireRole('owner', 'admin'), (re
       b.location !== undefined
         ? sanitize(b.location)
         : [area, city, district, 'Sri Lanka'].filter(Boolean).join(', ');
-
-    const allowedOwnerStatuses = ['approved', 'draft', 'rented', 'sold'];
-    let nextStatus = existing.status;
-    if (b.status) {
-      if (req.user.role === 'admin' || allowedOwnerStatuses.includes(b.status)) {
-        nextStatus = b.status;
-      }
-    }
+    const allowedStatuses = ['approved', 'draft', 'rented', 'sold'];
+    const nextStatus = b.status && allowedStatuses.includes(b.status) ? b.status : existing.status;
 
     db.run(
       `UPDATE houses SET
@@ -705,20 +647,16 @@ router.put('/owner/houses/:id', authenticate, requireRole('owner', 'admin'), (re
     const updated = queryOne('SELECT * FROM houses WHERE id = ?', [id]);
     res.json({ success: true, data: formatHouseRow(updated) });
   } catch (err) {
-    console.error('Update property error:', err);
     res.status(500).json({ success: false, error: 'Failed to update property.' });
   }
 });
 
-router.delete('/owner/houses/:id', authenticate, requireRole('owner', 'admin'), (req, res) => {
+router.delete('/owner/houses/:id', authenticate, (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
-    if (isNaN(id)) return res.status(400).json({ success: false, error: 'Invalid property ID.' });
-
     const existing = queryOne('SELECT * FROM houses WHERE id = ?', [id]);
     if (!existing) return res.status(404).json({ success: false, error: 'Property not found.' });
-
-    if (req.user.role !== 'admin' && existing.owner_id !== req.user.id) {
+    if (existing.owner_id !== req.user.id) {
       return res.status(403).json({ success: false, error: 'You can only delete your own listings.' });
     }
 
@@ -729,15 +667,13 @@ router.delete('/owner/houses/:id', authenticate, requireRole('owner', 'admin'), 
     db.run('UPDATE messages SET house_id = NULL WHERE house_id = ?', [id]);
     db.run('DELETE FROM houses WHERE id = ?', [id]);
     saveDb();
-
     res.json({ success: true, message: 'Property listing deleted.' });
   } catch (err) {
-    console.error('Delete property error:', err);
     res.status(500).json({ success: false, error: 'Failed to delete property.' });
   }
 });
 
-router.get('/owner/inquiries', authenticate, requireRole('owner', 'admin'), (req, res) => {
+router.get('/owner/inquiries', authenticate, (req, res) => {
   try {
     const bookings = queryAll(
       `SELECT b.*, h.title AS house_title, h.listing_type, h.location AS house_location
@@ -757,40 +693,34 @@ router.get('/owner/inquiries', authenticate, requireRole('owner', 'admin'), (req
     );
     res.json({ success: true, data: { bookings, messages } });
   } catch (err) {
-    console.error('Owner inquiries error:', err);
     res.status(500).json({ success: false, error: 'Failed to fetch inquiries.' });
   }
 });
 
-router.patch('/owner/bookings/:id', authenticate, requireRole('owner', 'admin'), (req, res) => {
+router.patch('/owner/bookings/:id', authenticate, (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     const { status } = req.body;
     const valid = ['pending', 'confirmed', 'completed', 'cancelled'];
-    if (!valid.includes(status)) {
-      return res.status(400).json({ success: false, error: 'Invalid booking status.' });
-    }
+    if (!valid.includes(status)) return res.status(400).json({ success: false, error: 'Invalid booking status.' });
 
     const booking = queryOne(
       `SELECT b.*, h.owner_id FROM bookings b LEFT JOIN houses h ON b.house_id = h.id WHERE b.id = ?`,
       [id]
     );
-    if (!booking) return res.status(404).json({ success: false, error: 'Booking not found.' });
-    if (req.user.role !== 'admin' && booking.owner_id !== req.user.id) {
+    if (!booking || booking.owner_id !== req.user.id) {
       return res.status(403).json({ success: false, error: 'Unauthorized.' });
     }
-
     const db = getDb();
     db.run('UPDATE bookings SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [status, id]);
     saveDb();
     res.json({ success: true, status });
   } catch (err) {
-    console.error('Booking status error:', err);
     res.status(500).json({ success: false, error: 'Failed to update booking.' });
   }
 });
 
-router.patch('/owner/messages/:id', authenticate, requireRole('owner', 'admin'), (req, res) => {
+router.patch('/owner/messages/:id', authenticate, (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     const { is_read, reply } = req.body;
@@ -798,11 +728,9 @@ router.patch('/owner/messages/:id', authenticate, requireRole('owner', 'admin'),
       `SELECT m.*, h.owner_id FROM messages m LEFT JOIN houses h ON m.house_id = h.id WHERE m.id = ?`,
       [id]
     );
-    if (!msg) return res.status(404).json({ success: false, error: 'Message not found.' });
-    if (req.user.role !== 'admin' && msg.owner_id !== req.user.id) {
+    if (!msg || msg.owner_id !== req.user.id) {
       return res.status(403).json({ success: false, error: 'Unauthorized.' });
     }
-
     const db = getDb();
     db.run(
       `UPDATE messages SET
@@ -815,16 +743,12 @@ router.patch('/owner/messages/:id', authenticate, requireRole('owner', 'admin'),
     saveDb();
     res.json({ success: true });
   } catch (err) {
-    console.error('Update message error:', err);
     res.status(500).json({ success: false, error: 'Failed to update message.' });
   }
 });
 
-// ═════════════════════════════════════════════════════════════
-// PUBLIC BOOKING & MESSAGE ROUTES (Preserved & Enhanced)
-// ═════════════════════════════════════════════════════════════
-
-router.post('/bookings', optionalAuth, (req, res) => {
+// ── Only Logged-In Users Can Rent / Book / Buy-Inquire ───────
+router.post('/bookings', authenticate, (req, res) => {
   try {
     const db = getDb();
     const { house_id, full_name, phone, email, preferred_date, visit_time, message } = req.body;
@@ -834,10 +758,7 @@ router.post('/bookings', optionalAuth, (req, res) => {
     if (!phone || !isValidPhone(phone)) errors.push('Valid phone number is required.');
     if (!email || !isValidEmail(email)) errors.push('Valid email address is required.');
     if (!house_id) errors.push('Please select a property.');
-
-    if (errors.length > 0) {
-      return res.status(400).json({ success: false, error: errors[0], errors });
-    }
+    if (errors.length > 0) return res.status(400).json({ success: false, error: errors[0], errors });
 
     const houseIdNum = parseInt(house_id, 10);
     const house = queryOne('SELECT id, owner_id FROM houses WHERE id = ?', [houseIdNum]);
@@ -847,7 +768,7 @@ router.post('/bookings', optionalAuth, (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         houseIdNum,
-        req.user?.id || null,
+        req.user.id,
         house?.owner_id || null,
         sanitize(full_name),
         sanitize(phone),
@@ -859,21 +780,18 @@ router.post('/bookings', optionalAuth, (req, res) => {
     );
 
     saveDb();
-    const idResult = db.exec('SELECT last_insert_rowid()');
-    const bookingId = idResult[0]?.values[0]?.[0];
-
+    const bookingId = db.exec('SELECT last_insert_rowid()')[0]?.values[0]?.[0];
     res.status(201).json({
       success: true,
       message: 'Booking request submitted successfully! The property owner will contact you shortly.',
       bookingId,
     });
   } catch (err) {
-    console.error('Error creating booking:', err);
     res.status(500).json({ success: false, error: 'Failed to submit booking.' });
   }
 });
 
-router.post('/messages', optionalAuth, (req, res) => {
+router.post('/messages', authenticate, (req, res) => {
   try {
     const db = getDb();
     const { house_id, full_name, phone, email, subject, message } = req.body;
@@ -882,10 +800,7 @@ router.post('/messages', optionalAuth, (req, res) => {
     if (!full_name || full_name.trim().length < 2) errors.push('Full name is required (min 2 characters).');
     if (!email || !isValidEmail(email)) errors.push('Valid email address is required.');
     if (!message || message.trim().length < 5) errors.push('Message is required (min 5 characters).');
-
-    if (errors.length > 0) {
-      return res.status(400).json({ success: false, error: errors[0], errors });
-    }
+    if (errors.length > 0) return res.status(400).json({ success: false, error: errors[0], errors });
 
     const houseIdNum = house_id ? parseInt(house_id, 10) : null;
     const house = houseIdNum ? queryOne('SELECT id, owner_id FROM houses WHERE id = ?', [houseIdNum]) : null;
@@ -895,7 +810,7 @@ router.post('/messages', optionalAuth, (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         houseIdNum,
-        req.user?.id || null,
+        req.user.id,
         house?.owner_id || null,
         sanitize(full_name),
         sanitize(phone || ''),
@@ -906,16 +821,13 @@ router.post('/messages', optionalAuth, (req, res) => {
     );
 
     saveDb();
-    const idResult = db.exec('SELECT last_insert_rowid()');
-    const messageId = idResult[0]?.values[0]?.[0];
-
+    const messageId = db.exec('SELECT last_insert_rowid()')[0]?.values[0]?.[0];
     res.status(201).json({
       success: true,
       message: 'Your message has been sent successfully! We will get back to you soon.',
       messageId,
     });
   } catch (err) {
-    console.error('Error creating message:', err);
     res.status(500).json({ success: false, error: 'Failed to send message.' });
   }
 });
@@ -940,173 +852,7 @@ router.get('/my/inquiries', authenticate, (req, res) => {
     );
     res.json({ success: true, data: { bookings, messages } });
   } catch (err) {
-    console.error('My inquiries error:', err);
     res.status(500).json({ success: false, error: 'Failed to load inquiries.' });
-  }
-});
-
-// ═════════════════════════════════════════════════════════════
-// ADMIN MODERATION & ANALYTICS ROUTES
-// ═════════════════════════════════════════════════════════════
-
-router.get('/admin/overview', authenticate, requireRole('admin'), (req, res) => {
-  try {
-    const stats = {
-      totalHouses: queryOne('SELECT COUNT(*) AS c FROM houses')?.c || 0,
-      approvedHouses: queryOne("SELECT COUNT(*) AS c FROM houses WHERE status = 'approved'")?.c || 0,
-      pendingHouses: queryOne("SELECT COUNT(*) AS c FROM houses WHERE status = 'pending'")?.c || 0,
-      rentedOrSold: queryOne("SELECT COUNT(*) AS c FROM houses WHERE status IN ('rented', 'sold')")?.c || 0,
-      totalUsers: queryOne('SELECT COUNT(*) AS c FROM users')?.c || 0,
-      totalOwners: queryOne("SELECT COUNT(*) AS c FROM users WHERE role = 'owner'")?.c || 0,
-      totalBookings: queryOne('SELECT COUNT(*) AS c FROM bookings')?.c || 0,
-      totalMessages: queryOne('SELECT COUNT(*) AS c FROM messages')?.c || 0,
-      totalViews: queryOne('SELECT COALESCE(SUM(views), 0) AS c FROM houses')?.c || 0,
-    };
-    res.json({ success: true, data: stats });
-  } catch (err) {
-    console.error('Admin overview error:', err);
-    res.status(500).json({ success: false, error: 'Failed to fetch overview.' });
-  }
-});
-
-router.get('/admin/houses', authenticate, requireRole('admin'), (req, res) => {
-  try {
-    const houses = queryAll(`
-      SELECT h.*, u.name AS owner_name, u.email AS owner_email,
-             (SELECT image_url FROM house_images WHERE house_id = h.id ORDER BY is_primary DESC, sort_order ASC, id ASC LIMIT 1) AS thumbnail
-      FROM houses h
-      LEFT JOIN users u ON h.owner_id = u.id
-      ORDER BY h.id DESC
-    `);
-    res.json({ success: true, data: houses.map(h => formatHouseRow(h)) });
-  } catch (err) {
-    console.error('Admin houses error:', err);
-    res.status(500).json({ success: false, error: 'Failed to fetch listings.' });
-  }
-});
-
-router.patch('/admin/houses/:id', authenticate, requireRole('admin'), (req, res) => {
-  try {
-    const id = parseInt(req.params.id, 10);
-    const { status, is_featured } = req.body;
-    const db = getDb();
-
-    if (status) {
-      const valid = ['approved', 'pending', 'rejected', 'rented', 'sold', 'draft'];
-      if (!valid.includes(status)) return res.status(400).json({ success: false, error: 'Invalid status.' });
-      db.run('UPDATE houses SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [status, id]);
-    }
-    if (is_featured !== undefined) {
-      db.run('UPDATE houses SET is_featured = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [is_featured ? 1 : 0, id]);
-    }
-    saveDb();
-    res.json({ success: true });
-  } catch (err) {
-    console.error('Admin update house error:', err);
-    res.status(500).json({ success: false, error: 'Failed to update listing.' });
-  }
-});
-
-router.get('/admin/users', authenticate, requireRole('admin'), (req, res) => {
-  try {
-    const users = queryAll(`
-      SELECT u.id, u.name, u.email, u.phone, u.role, u.district, u.is_active, u.created_at,
-             (SELECT COUNT(*) FROM houses WHERE owner_id = u.id) AS listings_count
-      FROM users u
-      ORDER BY u.id DESC
-    `);
-    res.json({ success: true, data: users });
-  } catch (err) {
-    console.error('Admin users error:', err);
-    res.status(500).json({ success: false, error: 'Failed to fetch users.' });
-  }
-});
-
-router.patch('/admin/users/:id', authenticate, requireRole('admin'), (req, res) => {
-  try {
-    const id = parseInt(req.params.id, 10);
-    const { is_active, role } = req.body;
-    const db = getDb();
-
-    if (is_active !== undefined) {
-      db.run('UPDATE users SET is_active = ? WHERE id = ?', [is_active ? 1 : 0, id]);
-    }
-    if (role && ['buyer', 'owner', 'admin'].includes(role)) {
-      db.run('UPDATE users SET role = ? WHERE id = ?', [role, id]);
-    }
-    saveDb();
-    res.json({ success: true });
-  } catch (err) {
-    console.error('Admin user update error:', err);
-    res.status(500).json({ success: false, error: 'Failed to update user.' });
-  }
-});
-
-router.get('/admin/bookings', authenticate, requireRole('admin'), (req, res) => {
-  try {
-    const bookings = queryAll(`
-      SELECT b.*, h.title AS house_title
-      FROM bookings b
-      LEFT JOIN houses h ON b.house_id = h.id
-      ORDER BY b.created_at DESC
-    `);
-    res.json({ success: true, data: bookings });
-  } catch (err) {
-    console.error('Error fetching bookings:', err);
-    res.status(500).json({ success: false, error: 'Failed to fetch bookings.' });
-  }
-});
-
-router.patch('/admin/bookings/:id', authenticate, requireRole('admin'), (req, res) => {
-  try {
-    const id = parseInt(req.params.id, 10);
-    const { status } = req.body;
-    const valid = ['pending', 'confirmed', 'completed', 'cancelled'];
-    if (!valid.includes(status)) return res.status(400).json({ success: false, error: 'Invalid status.' });
-
-    const db = getDb();
-    db.run('UPDATE bookings SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [status, id]);
-    saveDb();
-    res.json({ success: true });
-  } catch (err) {
-    console.error('Admin booking update error:', err);
-    res.status(500).json({ success: false, error: 'Failed to update booking.' });
-  }
-});
-
-router.get('/admin/messages', authenticate, requireRole('admin'), (req, res) => {
-  try {
-    const messages = queryAll(`
-      SELECT m.*, h.title AS house_title
-      FROM messages m
-      LEFT JOIN houses h ON m.house_id = h.id
-      ORDER BY m.created_at DESC
-    `);
-    res.json({ success: true, data: messages });
-  } catch (err) {
-    console.error('Error fetching messages:', err);
-    res.status(500).json({ success: false, error: 'Failed to fetch messages.' });
-  }
-});
-
-router.patch('/admin/messages/:id', authenticate, requireRole('admin'), (req, res) => {
-  try {
-    const id = parseInt(req.params.id, 10);
-    const { is_read, reply } = req.body;
-    const db = getDb();
-    db.run(
-      `UPDATE messages SET
-        is_read = COALESCE(?, is_read),
-        reply = COALESCE(?, reply),
-        replied_at = CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP ELSE replied_at END
-       WHERE id = ?`,
-      [is_read !== undefined ? (is_read ? 1 : 0) : null, reply ? sanitize(reply) : null, reply || null, id]
-    );
-    saveDb();
-    res.json({ success: true });
-  } catch (err) {
-    console.error('Admin message update error:', err);
-    res.status(500).json({ success: false, error: 'Failed to update message.' });
   }
 });
 

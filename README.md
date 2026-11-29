@@ -1,6 +1,6 @@
-# NegomboRentals · Rent House — Sri Lanka Property Marketplace
+# RentHub — Sri Lanka Property Marketplace
 
-A full-stack property marketplace for renting and selling houses, villas, and apartments across Negombo and Sri Lanka, built with **Express + sql.js (SQLite)** and **React + Vite + Tailwind CSS + shadcn/ui + Lucide Icons**.
+A full-stack property marketplace for renting and selling houses, villas, and apartments across Sri Lanka, built with **Express + sql.js (SQLite)** and **React + Vite + Tailwind CSS + shadcn/ui + Lucide Icons**.
 
 ## Features
 - **Marketplace Homepage & Search:** Rent / Buy tabs, location & keyword search, property type, min/max price filters, featured listings, category tabs, popular Sri Lankan locations, and latest properties.

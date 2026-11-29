@@ -52,7 +52,7 @@ const FACILITY_OPTIONS = [
 export function PostPropertyPage() {
   const { id: editId } = useParams();
   const isEditing = Boolean(editId);
-  const { user, authLoading, toast } = useApp();
+  const { user, authLoading, toast, openAuthModal } = useApp();
   const navigate = useNavigate();
 
   const [step, setStep] = useState(1);
@@ -136,21 +136,21 @@ export function PostPropertyPage() {
     return <div className="container py-16 text-center text-muted-foreground">Loading property editor...</div>;
   }
 
-  if (!user || (user.role !== 'owner' && user.role !== 'admin')) {
+  if (!user) {
     return (
       <div className="container py-16 max-w-lg text-center">
         <Card className="p-8 space-y-4">
-          <h1 className="font-heading text-2xl font-bold text-primary">Owner Account Required</h1>
+          <h1 className="font-heading text-2xl font-bold text-forest">Sign In Required</h1>
           <p className="text-sm text-muted-foreground">
-            Sign in or register as a Property Owner to publish and manage property listings.
+            Please sign in or create an account to publish and manage property listings.
           </p>
           <div className="flex justify-center gap-3">
-            <Link to="/login?redirect=/post-property">
-              <Button variant="outline">Sign In</Button>
-            </Link>
-            <Link to="/register?role=owner&redirect=/post-property">
-              <Button variant="accent">Register as Owner</Button>
-            </Link>
+            <Button variant="outline" onClick={() => openAuthModal('login', '/post-property')}>
+              Sign In
+            </Button>
+            <Button variant="default" onClick={() => openAuthModal('register', '/post-property')}>
+              Register
+            </Button>
           </div>
         </Card>
       </div>
@@ -242,7 +242,10 @@ export function PostPropertyPage() {
         await apiRequest('/owner/houses', { method: 'POST', body: JSON.stringify(payload) });
         toast({
           title: status === 'draft' ? 'Saved as draft' : 'Property published!',
-          description: status === 'draft' ? 'You can publish anytime from your dashboard.' : 'Your listing is now live on the marketplace.',
+          description:
+            status === 'draft'
+              ? 'You can publish anytime from your dashboard.'
+              : 'Your listing is now live on the marketplace.',
         });
       }
       navigate('/dashboard');
@@ -255,7 +258,7 @@ export function PostPropertyPage() {
 
   return (
     <div className="min-h-screen pb-16">
-      <section className="bg-gradient-to-r from-primary-dark via-primary to-primary-light text-white py-10">
+      <section className="bg-gradient-to-r from-forest-dark via-forest to-primary text-white py-10">
         <div className="container">
           <h1 className="font-heading text-3xl font-bold text-white">
             {isEditing ? 'Edit Property Listing' : 'Post Your Property'}
@@ -278,13 +281,12 @@ export function PostPropertyPage() {
                 key={s.id}
                 type="button"
                 onClick={() => (s.id < step ? setStep(s.id) : null)}
-                className={`flex flex-col sm:flex-row items-center justify-center gap-2 rounded-xl border p-3 text-xs sm:text-sm font-medium transition ${
-                  active
-                    ? 'bg-primary text-white border-primary shadow-md'
-                    : completed
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 cursor-pointer'
+                className={`flex flex-col sm:flex-row items-center justify-center gap-2 rounded-xl border p-3 text-xs sm:text-sm font-medium transition ${active
+                  ? 'bg-primary text-white border-primary shadow-md'
+                  : completed
+                    ? 'bg-mint text-primary border-primary/25 cursor-pointer'
                     : 'bg-white text-muted-foreground border-border'
-                }`}
+                  }`}
               >
                 {completed ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <Icon className="h-4 w-4 shrink-0" />}
                 <span className="hidden sm:inline">{s.title}</span>
@@ -300,7 +302,6 @@ export function PostPropertyPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            {/* STEP 1: BASIC INFO */}
             {step === 1 && (
               <div className="space-y-4">
                 <div>
@@ -379,7 +380,6 @@ export function PostPropertyPage() {
               </div>
             )}
 
-            {/* STEP 2: PROPERTY DETAILS */}
             {step === 2 && (
               <div className="space-y-6">
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
@@ -479,11 +479,10 @@ export function PostPropertyPage() {
                           key={fac}
                           type="button"
                           onClick={() => toggleFacility(fac)}
-                          className={`rounded-full px-3.5 py-1.5 text-xs font-medium border transition ${
-                            active
-                              ? 'bg-primary text-white border-primary'
-                              : 'bg-white text-foreground border-border hover:bg-secondary'
-                          }`}
+                          className={`rounded-full px-3.5 py-1.5 text-xs font-medium border transition ${active
+                            ? 'bg-primary text-white border-primary'
+                            : 'bg-white text-foreground border-border hover:bg-mint-soft'
+                            }`}
                         >
                           {active && <Check className="inline h-3 w-3 mr-1" />}
                           {fac}
@@ -495,7 +494,6 @@ export function PostPropertyPage() {
               </div>
             )}
 
-            {/* STEP 3: LOCATION */}
             {step === 3 && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -584,7 +582,6 @@ export function PostPropertyPage() {
               </div>
             )}
 
-            {/* STEP 4: PRICING */}
             {step === 4 && (
               <div className="space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -632,9 +629,9 @@ export function PostPropertyPage() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between rounded-xl border border-border bg-secondary/40 p-4">
+                <div className="flex items-center justify-between rounded-xl border border-border bg-mint-soft/70 p-4">
                   <div>
-                    <div className="font-medium text-sm text-primary">Price Negotiable</div>
+                    <div className="font-medium text-sm text-forest">Price Negotiable</div>
                     <div className="text-xs text-muted-foreground">
                       Display a negotiable tag so serious buyers can reach out.
                     </div>
@@ -647,12 +644,11 @@ export function PostPropertyPage() {
               </div>
             )}
 
-            {/* STEP 5: IMAGES */}
             {step === 5 && (
               <div className="space-y-6">
-                <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-accent/60 bg-secondary/30 p-8 text-center cursor-pointer hover:bg-secondary/50 transition">
-                  <Upload className="h-9 w-9 text-accent-dark mb-2" />
-                  <div className="font-semibold text-primary">
+                <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-primary/40 bg-mint-soft/50 p-8 text-center cursor-pointer hover:bg-mint-soft transition">
+                  <Upload className="h-9 w-9 text-primary mb-2" />
+                  <div className="font-semibold text-forest">
                     {uploading ? 'Uploading images...' : 'Click to upload property photos'}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
@@ -687,7 +683,7 @@ export function PostPropertyPage() {
                               className="h-7 px-2 text-xs gap-1"
                               onClick={() => setCoverImage(idx)}
                             >
-                              <Star className="h-3 w-3" /> Make Cover
+                              <Star className="h-3 w-3 text-accent" /> Make Cover
                             </Button>
                           ) : (
                             <span className="text-[11px] text-muted-foreground px-1">Primary photo</span>
@@ -707,9 +703,8 @@ export function PostPropertyPage() {
                   </div>
                 )}
 
-                {/* Quick Summary Preview */}
-                <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-1 text-sm">
-                  <div className="font-semibold text-primary">Ready to publish: {form.title}</div>
+                <div className="rounded-xl border border-border bg-mint-soft/70 p-4 space-y-1 text-sm">
+                  <div className="font-semibold text-forest">Ready to publish: {form.title}</div>
                   <div className="text-xs text-muted-foreground">
                     {form.listing_type === 'rent' ? 'For Rent' : 'For Sale'} · {form.property_type} · {form.city},{' '}
                     {form.district} · {form.currency} {Number(form.price || 0).toLocaleString()} · {form.images.length} photo(s)
@@ -718,7 +713,6 @@ export function PostPropertyPage() {
               </div>
             )}
 
-            {/* Navigation Buttons */}
             <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3">
               <Button
                 type="button"
@@ -731,7 +725,7 @@ export function PostPropertyPage() {
               </Button>
 
               {step < 5 ? (
-                <Button type="button" variant="accent" onClick={nextStep} className="gap-1.5">
+                <Button type="button" variant="default" onClick={nextStep} className="gap-1.5">
                   Next Step <ArrowRight className="h-4 w-4" />
                 </Button>
               ) : (
@@ -746,7 +740,7 @@ export function PostPropertyPage() {
                   </Button>
                   <Button
                     type="button"
-                    variant="accent"
+                    variant="default"
                     disabled={saving}
                     onClick={() => submitProperty('approved')}
                     className="gap-1.5"

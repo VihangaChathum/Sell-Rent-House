@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AppProvider } from '@/context/AppContext';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
+import { AuthDialog } from '@/components/AuthDialog';
 import { ToastViewport } from '@/components/ToastViewport';
 import { HomePage } from '@/pages/HomePage';
 import { HousesPage } from '@/pages/HousesPage';
@@ -12,8 +13,42 @@ import { LoginPage, RegisterPage } from '@/pages/AuthPages';
 import { PostPropertyPage } from '@/pages/PostPropertyPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { AdminPage } from '@/pages/AdminPage';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+
+function AdminMovedNotice() {
+  const adminUrl = `${window.location.protocol}//${window.location.hostname}:4000`;
+  return (
+    <div className="container py-20 max-w-md text-center">
+      <Card className="p-8 space-y-4">
+        <h1 className="font-heading text-2xl font-bold text-forest">Separate Admin Panel</h1>
+        <p className="text-sm text-muted-foreground">
+          For security, the Admin Control Center runs on its own separate port and login.
+        </p>
+        <a href={adminUrl}>
+          <Button variant="default" className="w-full">
+            Open Admin Panel ({adminUrl})
+          </Button>
+        </a>
+      </Card>
+    </div>
+  );
+}
 
 export default function App() {
+  const isAdminPort = typeof window !== 'undefined' && window.location.port === '4000';
+
+  if (isAdminPort) {
+    return (
+      <BrowserRouter>
+        <AppProvider>
+          <AdminPage />
+          <ToastViewport />
+        </AppProvider>
+      </BrowserRouter>
+    );
+  }
+
   return (
     <BrowserRouter>
       <AppProvider>
@@ -36,12 +71,13 @@ export default function App() {
               <Route path="/post-property" element={<PostPropertyPage />} />
               <Route path="/post-property/:id" element={<PostPropertyPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/admin" element={<AdminPage />} />
-              <Route path="/admin.html" element={<AdminPage />} />
+              <Route path="/admin" element={<AdminMovedNotice />} />
+              <Route path="/admin.html" element={<AdminMovedNotice />} />
               <Route path="*" element={<HomePage />} />
             </Routes>
           </main>
           <Footer />
+          <AuthDialog />
           <ToastViewport />
         </div>
       </AppProvider>

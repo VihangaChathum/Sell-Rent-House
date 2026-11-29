@@ -41,7 +41,6 @@ export function HousesPage() {
   const [loading, setLoading] = useState(true);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
-  // Sync URL query params when navigated from header links
   useEffect(() => {
     setQ(searchParams.get('q') || '');
     setListingType(searchParams.get('listing_type') || 'all');
@@ -292,7 +291,7 @@ export function HousesPage() {
   return (
     <div className="min-h-screen">
       {/* Page Header */}
-      <section className="bg-gradient-to-r from-primary-dark via-primary to-primary-light text-white py-10">
+      <section className="bg-gradient-to-r from-forest-dark via-forest to-primary text-white py-10">
         <div className="container">
           <h1 className="font-heading text-3xl sm:text-4xl font-bold text-white">
             {listingType === 'sale' ? t('navBuy') : listingType === 'rent' ? t('navRent') : t('navFind')}
@@ -309,8 +308,8 @@ export function HousesPage() {
           <aside className="hidden lg:block lg:col-span-3">
             <div className="sticky top-24 rounded-2xl border border-border bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between mb-4 pb-3 border-b border-border">
-                <span className="font-heading text-lg font-semibold text-primary flex items-center gap-2">
-                  <SlidersHorizontal className="h-4 w-4 text-accent-dark" />
+                <span className="font-heading text-lg font-semibold text-forest flex items-center gap-2">
+                  <SlidersHorizontal className="h-4 w-4 text-primary" />
                   {t('filters')}
                 </span>
               </div>
@@ -338,7 +337,7 @@ export function HousesPage() {
                   </SheetContent>
                 </Sheet>
                 <p className="text-sm text-muted-foreground">
-                  Showing <span className="font-semibold text-primary">{pagination.total}</span> properties
+                  Showing <span className="font-semibold text-forest">{pagination.total}</span> properties
                 </p>
               </div>
 
@@ -367,9 +366,9 @@ export function HousesPage() {
               </div>
             ) : houses.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border bg-white p-14 text-center">
-                <h3 className="font-heading text-xl font-semibold text-primary">{t('noResults')}</h3>
+                <h3 className="font-heading text-xl font-semibold text-forest">{t('noResults')}</h3>
                 <p className="text-sm text-muted-foreground mt-2">{t('noResultsSub')}</p>
-                <Button variant="accent" className="mt-5" onClick={resetFilters}>
+                <Button variant="default" className="mt-5" onClick={resetFilters}>
                   {t('clearFilters')}
                 </Button>
               </div>

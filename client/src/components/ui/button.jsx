@@ -4,16 +4,17 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground shadow-sm hover:bg-primary-light',
-        accent: 'bg-accent text-accent-foreground font-semibold shadow-sm hover:bg-accent-light',
-        destructive: 'bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90',
-        outline: 'border border-primary/20 bg-white text-primary hover:bg-secondary/70',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-secondary/70 hover:text-primary',
+        default: 'bg-primary text-white shadow-sm hover:bg-primary-dark',
+        forest: 'bg-forest text-white shadow-sm hover:bg-forest-light',
+        accent: 'bg-primary-light text-white font-semibold shadow-sm hover:bg-primary',
+        destructive: 'bg-destructive text-white shadow-sm hover:bg-destructive/90',
+        outline: 'border border-border bg-white text-forest hover:bg-mint-soft hover:border-primary/40 hover:text-primary',
+        secondary: 'bg-secondary text-forest hover:bg-mint',
+        ghost: 'text-forest hover:bg-mint-soft hover:text-primary',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

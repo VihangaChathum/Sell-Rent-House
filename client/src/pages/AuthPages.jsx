@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Building2, LogIn, ShieldCheck, User, UserPlus } from 'lucide-react';
+import { LogIn, UserPlus } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,9 +24,7 @@ export function LoginPage() {
     try {
       const user = await login(email, password);
       toast({ title: `Welcome back, ${user.name}!` });
-      if (redirect) navigate(redirect);
-      else if (user.role === 'admin') navigate('/admin');
-      else navigate('/dashboard');
+      navigate(redirect || '/dashboard');
     } catch (err) {
       toast({ title: 'Login failed', description: err.message, type: 'error' });
     } finally {
@@ -34,20 +32,15 @@ export function LoginPage() {
     }
   };
 
-  const fillDemo = (demoEmail, demoPass) => {
-    setEmail(demoEmail);
-    setPassword(demoPass);
-  };
-
   return (
     <div className="container py-14 flex justify-center">
       <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="text-center">
-          <div className="mx-auto h-12 w-12 rounded-xl bg-primary text-accent flex items-center justify-center mb-2">
+          <div className="mx-auto h-12 w-12 rounded-xl bg-mint text-primary flex items-center justify-center mb-2">
             <LogIn className="h-6 w-6" />
           </div>
-          <CardTitle className="text-2xl">Sign In to NegomboRentals</CardTitle>
-          <CardDescription>Access your owner listings, saved properties, or admin console.</CardDescription>
+          <CardTitle className="text-2xl">Sign In to RentHub</CardTitle>
+          <CardDescription>Sign in to post properties, rent, or buy homes.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -75,44 +68,10 @@ export function LoginPage() {
                 className="mt-1.5"
               />
             </div>
-            <Button type="submit" variant="accent" className="w-full" disabled={loading}>
+            <Button type="submit" variant="default" className="w-full" disabled={loading}>
               {loading ? 'Signing in...' : 'Sign In'}
             </Button>
           </form>
-
-          {/* Quick Demo Accounts */}
-          <div className="rounded-xl bg-secondary/60 p-3.5 space-y-2">
-            <div className="text-xs font-semibold text-primary">Quick Demo Accounts:</div>
-            <div className="grid grid-cols-3 gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-xs gap-1"
-                onClick={() => fillDemo('indrajithhomelk@gmail.com', 'owner123')}
-              >
-                <Building2 className="h-3 w-3" /> Owner
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-xs gap-1"
-                onClick={() => fillDemo('buyer@negomborentals.lk', 'buyer123')}
-              >
-                <User className="h-3 w-3" /> Buyer
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-xs gap-1"
-                onClick={() => fillDemo('admin@negomborentals.lk', 'admin123')}
-              >
-                <ShieldCheck className="h-3 w-3" /> Admin
-              </Button>
-            </div>
-          </div>
 
           <p className="text-center text-sm text-muted-foreground">
             New here?{' '}
@@ -130,7 +89,6 @@ export function RegisterPage() {
   const { register, toast } = useApp();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const initialRole = searchParams.get('role') === 'owner' ? 'owner' : 'buyer';
   const redirect = searchParams.get('redirect');
 
   const [form, setForm] = useState({
@@ -138,7 +96,6 @@ export function RegisterPage() {
     email: '',
     phone: '',
     password: '',
-    role: initialRole,
     district: 'Gampaha',
   });
   const [loading, setLoading] = useState(false);
@@ -148,9 +105,8 @@ export function RegisterPage() {
     setLoading(true);
     try {
       const user = await register(form);
-      toast({ title: 'Account created!', description: `Welcome to NegomboRentals, ${user.name}.` });
-      if (redirect) navigate(redirect);
-      else navigate(user.role === 'owner' ? '/dashboard' : '/houses');
+      toast({ title: 'Account created!', description: `Welcome to RentHub, ${user.name}.` });
+      navigate(redirect || '/dashboard');
     } catch (err) {
       toast({ title: 'Registration failed', description: err.message, type: 'error' });
     } finally {
@@ -162,44 +118,14 @@ export function RegisterPage() {
     <div className="container py-14 flex justify-center">
       <Card className="w-full max-w-lg shadow-lg">
         <CardHeader className="text-center">
-          <div className="mx-auto h-12 w-12 rounded-xl bg-primary text-accent flex items-center justify-center mb-2">
+          <div className="mx-auto h-12 w-12 rounded-xl bg-mint text-primary flex items-center justify-center mb-2">
             <UserPlus className="h-6 w-6" />
           </div>
           <CardTitle className="text-2xl">Create Your Account</CardTitle>
-          <CardDescription>Join as a Property Owner to publish listings, or as a Buyer/Renter.</CardDescription>
+          <CardDescription>Register once to post properties, rent, or buy homes.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <Label>Account Type *</Label>
-              <div className="grid grid-cols-2 gap-3 mt-1.5">
-                <button
-                  type="button"
-                  onClick={() => setForm({ ...form, role: 'buyer' })}
-                  className={`rounded-xl border p-3 text-left transition ${
-                    form.role === 'buyer'
-                      ? 'border-primary bg-primary/5 ring-2 ring-accent'
-                      : 'border-border hover:bg-secondary/40'
-                  }`}
-                >
-                  <div className="font-semibold text-sm text-primary">Buyer / Renter</div>
-                  <div className="text-xs text-muted-foreground">Save homes & book visits</div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setForm({ ...form, role: 'owner' })}
-                  className={`rounded-xl border p-3 text-left transition ${
-                    form.role === 'owner'
-                      ? 'border-primary bg-primary/5 ring-2 ring-accent'
-                      : 'border-border hover:bg-secondary/40'
-                  }`}
-                >
-                  <div className="font-semibold text-sm text-primary">Property Owner</div>
-                  <div className="text-xs text-muted-foreground">Publish & manage listings</div>
-                </button>
-              </div>
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="regName">Full Name *</Label>
@@ -268,7 +194,7 @@ export function RegisterPage() {
               </div>
             </div>
 
-            <Button type="submit" variant="accent" className="w-full" disabled={loading}>
+            <Button type="submit" variant="default" className="w-full" disabled={loading}>
               {loading ? 'Creating account...' : 'Create Account'}
             </Button>
           </form>

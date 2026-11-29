@@ -17,15 +17,15 @@ export function ToastViewport() {
           ) : item.type === 'info' ? (
             <Info className="h-5 w-5 text-primary shrink-0 mt-0.5" />
           ) : (
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+            <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
           )}
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-primary">{item.title}</p>
+            <p className="text-sm font-semibold text-forest">{item.title}</p>
             {item.description && <p className="text-xs text-muted-foreground mt-0.5">{item.description}</p>}
           </div>
           <button
             onClick={() => dismissToast(item.id)}
-            className="text-muted-foreground hover:text-primary p-0.5"
+            className="text-muted-foreground hover:text-forest p-0.5"
             aria-label="Dismiss notification"
           >
             <X className="h-4 w-4" />

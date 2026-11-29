@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Building2, Calendar, Eye, Lock, MessageSquare, ShieldCheck, Star, Trash2, Users } from 'lucide-react';
-import { apiRequest } from '@/lib/api';
+import { Building2, Calendar, Eye, Lock, LogOut, MessageSquare, ShieldCheck, Star, Trash2, Users } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,10 +11,31 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
-export function AdminPage() {
-  const { user, login, formatPrice, toast } = useApp();
+const ADMIN_TOKEN_KEY = 'rh_admin_token';
 
-  const [email, setEmail] = useState('admin@negomborentals.lk');
+async function adminRequest(endpoint, options = {}) {
+  const token = localStorage.getItem(ADMIN_TOKEN_KEY);
+  const res = await fetch(`/api/admin${endpoint}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {}),
+    },
+  });
+  const data = await res.json().catch(() => ({ success: false, error: 'Invalid response' }));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+export function AdminPage() {
+  const { formatPrice, toast } = useApp();
+
+  const [admin, setAdmin] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
 
@@ -27,18 +46,37 @@ export function AdminPage() {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  const isAdmin = user?.role === 'admin';
+  const checkAdminSession = async () => {
+    const token = localStorage.getItem(ADMIN_TOKEN_KEY);
+    if (!token) {
+      setCheckingSession(false);
+      return;
+    }
+    try {
+      const res = await adminRequest('/me');
+      setAdmin(res.admin);
+    } catch {
+      localStorage.removeItem(ADMIN_TOKEN_KEY);
+      setAdmin(null);
+    } finally {
+      setCheckingSession(false);
+    }
+  };
+
+  useEffect(() => {
+    checkAdminSession();
+  }, []);
 
   const loadAdminData = async () => {
-    if (!isAdmin) return;
+    if (!admin) return;
     setLoading(true);
     try {
       const [ov, h, u, b, m] = await Promise.all([
-        apiRequest('/admin/overview'),
-        apiRequest('/admin/houses'),
-        apiRequest('/admin/users'),
-        apiRequest('/admin/bookings'),
-        apiRequest('/admin/messages'),
+        adminRequest('/overview'),
+        adminRequest('/houses'),
+        adminRequest('/users'),
+        adminRequest('/bookings'),
+        adminRequest('/messages'),
       ]);
       setOverview(ov.data);
       setHouses(h.data || []);
@@ -53,29 +91,36 @@ export function AdminPage() {
   };
 
   useEffect(() => {
-    if (isAdmin) loadAdminData();
-  }, [isAdmin]);
+    if (admin) loadAdminData();
+  }, [admin]);
 
   const handleAdminLogin = async e => {
     e.preventDefault();
     setLoggingIn(true);
     try {
-      const loggedUser = await login(email, password);
-      if (loggedUser.role !== 'admin') {
-        toast({ title: 'Not an admin account', description: 'Please sign in with an admin account.', type: 'error' });
-      } else {
-        toast({ title: 'Admin session active' });
-      }
+      const res = await adminRequest('/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+      localStorage.setItem(ADMIN_TOKEN_KEY, res.token);
+      setAdmin(res.admin);
+      toast({ title: 'Administrator signed in' });
     } catch (err) {
-      toast({ title: 'Invalid credentials', description: err.message, type: 'error' });
+      toast({ title: 'Invalid admin credentials', description: err.message, type: 'error' });
     } finally {
       setLoggingIn(false);
     }
   };
 
+  const handleAdminLogout = () => {
+    localStorage.removeItem(ADMIN_TOKEN_KEY);
+    setAdmin(null);
+    toast({ title: 'Admin signed out' });
+  };
+
   const updateHouse = async (id, patch) => {
     try {
-      await apiRequest(`/admin/houses/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+      await adminRequest(`/houses/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
       toast({ title: 'Listing updated' });
       loadAdminData();
     } catch (err) {
@@ -85,7 +130,7 @@ export function AdminPage() {
 
   const deleteHouse = async id => {
     try {
-      await apiRequest(`/owner/houses/${id}`, { method: 'DELETE' });
+      await adminRequest(`/houses/${id}`, { method: 'DELETE' });
       toast({ title: 'Listing removed' });
       loadAdminData();
     } catch (err) {
@@ -95,7 +140,7 @@ export function AdminPage() {
 
   const updateUser = async (id, patch) => {
     try {
-      await apiRequest(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+      await adminRequest(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
       toast({ title: 'User updated' });
       loadAdminData();
     } catch (err) {
@@ -105,7 +150,7 @@ export function AdminPage() {
 
   const updateBooking = async (id, status) => {
     try {
-      await apiRequest(`/admin/bookings/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      await adminRequest(`/bookings/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
       toast({ title: 'Booking status saved' });
       loadAdminData();
     } catch (err) {
@@ -113,46 +158,52 @@ export function AdminPage() {
     }
   };
 
-  if (!isAdmin) {
+  if (checkingSession) {
+    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Checking admin session...</div>;
+  }
+
+  if (!admin) {
     return (
-      <div className="container py-16 flex justify-center">
-        <Card className="w-full max-w-md shadow-lg">
-          <CardHeader className="text-center">
-            <div className="mx-auto h-12 w-12 rounded-xl bg-primary text-accent flex items-center justify-center mb-2">
+      <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4">
+        <Card className="w-full max-w-md shadow-xl overflow-hidden">
+          <div className="bg-gradient-to-r from-forest-dark via-forest to-primary px-6 py-6 text-white text-center">
+            <div className="mx-auto h-12 w-12 rounded-xl bg-white text-forest flex items-center justify-center mb-3 shadow">
               <Lock className="h-6 w-6" />
             </div>
-            <CardTitle className="text-2xl">Admin Console</CardTitle>
-            <CardDescription>Sign in with administrator credentials to moderate listings & inquiries.</CardDescription>
-          </CardHeader>
-          <CardContent>
+            <h1 className="font-heading text-2xl font-bold text-white">Separate Admin Portal</h1>
+            <p className="text-white/80 text-xs mt-1">
+              Isolated Administrator Control Center (Port 4000)
+            </p>
+          </div>
+          <CardContent className="p-6">
             <form onSubmit={handleAdminLogin} className="space-y-4">
               <div>
-                <Label htmlFor="admEmail">Admin Email</Label>
+                <Label htmlFor="admEmail">Administrator Email</Label>
                 <Input
                   id="admEmail"
+                  type="email"
+                  required
                   value={email}
                   onChange={e => setEmail(e.target.value)}
+                  placeholder="admin@negomborentals.lk"
                   className="mt-1.5"
                 />
               </div>
               <div>
-                <Label htmlFor="admPass">Password</Label>
+                <Label htmlFor="admPass">Administrator Password</Label>
                 <Input
                   id="admPass"
                   type="password"
                   required
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  placeholder="Enter admin password"
+                  placeholder="••••••••"
                   className="mt-1.5"
                 />
               </div>
-              <Button type="submit" variant="accent" className="w-full" disabled={loggingIn}>
-                {loggingIn ? 'Authenticating...' : 'Access Admin Dashboard'}
+              <Button type="submit" variant="default" className="w-full h-11" disabled={loggingIn}>
+                {loggingIn ? 'Authenticating...' : 'Sign In to Admin Panel'}
               </Button>
-              <p className="text-center text-xs text-muted-foreground">
-                Demo credentials: <strong>admin@negomborentals.lk</strong> / <strong>admin123</strong>
-              </p>
             </form>
           </CardContent>
         </Card>
@@ -161,23 +212,36 @@ export function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen pb-16">
-      <section className="bg-primary-dark text-white py-10 border-b border-white/10">
+    <div className="min-h-screen bg-background pb-16">
+      <section className="bg-gradient-to-r from-forest-dark via-forest to-primary text-white py-6 border-b border-white/10 shadow-md">
         <div className="container flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-accent text-xs font-bold uppercase tracking-widest mb-1">
-              <ShieldCheck className="h-4 w-4" /> Administration
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-forest shadow">
+              <ShieldCheck className="h-5 w-5" />
+            </span>
+            <div>
+              <div className="text-mint text-[11px] font-bold uppercase tracking-widest">
+                Isolated Admin Port (4000)
+              </div>
+              <h1 className="font-heading text-2xl font-bold text-white">RentHub Admin Control Center</h1>
             </div>
-            <h1 className="font-heading text-3xl font-bold text-white">Marketplace Control Center</h1>
           </div>
-          <Link to="/post-property">
-            <Button variant="accent">+ Add Property</Button>
-          </Link>
+
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-white/85 hidden sm:inline">{admin.email}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleAdminLogout}
+              className="bg-white/15 border-white/25 text-white hover:bg-white hover:text-forest gap-1.5"
+            >
+              <LogOut className="h-4 w-4" /> Sign Out
+            </Button>
+          </div>
         </div>
       </section>
 
       <div className="container mt-8 space-y-8">
-        {/* KPIs */}
         {overview && (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             <Kpi title="Total Listings" value={overview.totalHouses} icon={<Building2 className="h-4 w-4" />} />
@@ -197,7 +261,6 @@ export function AdminPage() {
             <TabsTrigger value="users">Users ({users.length})</TabsTrigger>
           </TabsList>
 
-          {/* PROPERTIES */}
           <TabsContent value="listings">
             <Card>
               <CardHeader>
@@ -211,7 +274,7 @@ export function AdminPage() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Property</TableHead>
-                        <TableHead>Owner</TableHead>
+                        <TableHead>Posted By</TableHead>
                         <TableHead>Price</TableHead>
                         <TableHead>Featured</TableHead>
                         <TableHead>Status</TableHead>
@@ -222,17 +285,17 @@ export function AdminPage() {
                       {houses.map(h => (
                         <TableRow key={h.id}>
                           <TableCell>
-                            <div className="font-semibold text-primary">{h.title}</div>
+                            <div className="font-semibold text-forest">{h.title}</div>
                             <div className="text-xs text-muted-foreground">
                               {h.listing_type === 'sale' ? 'For Sale' : 'For Rent'} · {h.location}
                             </div>
                           </TableCell>
                           <TableCell className="text-xs">{h.owner_name || 'System'}</TableCell>
-                          <TableCell className="font-semibold">{formatPrice(h.price, h.currency)}</TableCell>
+                          <TableCell className="font-semibold text-forest">{formatPrice(h.price, h.currency)}</TableCell>
                           <TableCell>
                             <Button
                               size="sm"
-                              variant={h.is_featured ? 'accent' : 'outline'}
+                              variant={h.is_featured ? 'default' : 'outline'}
                               className="h-7 gap-1 text-xs"
                               onClick={() => updateHouse(h.id, { is_featured: !h.is_featured })}
                             >
@@ -256,11 +319,11 @@ export function AdminPage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1">
-                              <Link to={`/house-details?id=${h.id}`}>
-                                <Button size="icon" variant="ghost">
+                              <a href={`http://localhost:3000/house-details?id=${h.id}`} target="_blank" rel="noreferrer">
+                                <Button size="icon" variant="ghost" title="Open on Marketplace">
                                   <Eye className="h-4 w-4" />
                                 </Button>
-                              </Link>
+                              </a>
                               <Button
                                 size="icon"
                                 variant="ghost"
@@ -280,7 +343,6 @@ export function AdminPage() {
             </Card>
           </TabsContent>
 
-          {/* BOOKINGS */}
           <TabsContent value="bookings">
             <Card>
               <CardHeader>
@@ -301,7 +363,7 @@ export function AdminPage() {
                     {bookings.map(b => (
                       <TableRow key={b.id}>
                         <TableCell>
-                          <div className="font-semibold text-primary">{b.full_name}</div>
+                          <div className="font-semibold text-forest">{b.full_name}</div>
                           <div className="text-xs text-muted-foreground">
                             {b.phone} · {b.email}
                           </div>
@@ -330,7 +392,6 @@ export function AdminPage() {
             </Card>
           </TabsContent>
 
-          {/* MESSAGES */}
           <TabsContent value="messages">
             <Card>
               <CardHeader>
@@ -350,7 +411,7 @@ export function AdminPage() {
                     {messages.map(m => (
                       <TableRow key={m.id}>
                         <TableCell>
-                          <div className="font-semibold text-primary">{m.full_name}</div>
+                          <div className="font-semibold text-forest">{m.full_name}</div>
                           <div className="text-xs text-muted-foreground">{m.email}</div>
                         </TableCell>
                         <TableCell>{m.house_title || 'General'}</TableCell>
@@ -366,7 +427,6 @@ export function AdminPage() {
             </Card>
           </TabsContent>
 
-          {/* USERS */}
           <TabsContent value="users">
             <Card>
               <CardHeader>
@@ -378,7 +438,7 @@ export function AdminPage() {
                     <TableRow>
                       <TableHead>Name</TableHead>
                       <TableHead>Email</TableHead>
-                      <TableHead>Role</TableHead>
+                      <TableHead>District</TableHead>
                       <TableHead>Listings</TableHead>
                       <TableHead>Active</TableHead>
                     </TableRow>
@@ -386,18 +446,13 @@ export function AdminPage() {
                   <TableBody>
                     {users.map(u => (
                       <TableRow key={u.id}>
-                        <TableCell className="font-semibold text-primary">{u.name}</TableCell>
+                        <TableCell className="font-semibold text-forest">{u.name}</TableCell>
                         <TableCell className="text-xs">{u.email}</TableCell>
-                        <TableCell>
-                          <Badge variant={u.role === 'admin' ? 'accent' : 'secondary'} className="capitalize">
-                            {u.role}
-                          </Badge>
-                        </TableCell>
+                        <TableCell className="text-xs">{u.district || '—'}</TableCell>
                         <TableCell>{u.listings_count || 0}</TableCell>
                         <TableCell>
                           <Switch
                             checked={Boolean(u.is_active)}
-                            disabled={u.id === user.id}
                             onCheckedChange={checked => updateUser(u.id, { is_active: checked })}
                           />
                         </TableCell>
@@ -419,9 +474,9 @@ function Kpi({ title, value, icon }) {
     <Card className="p-4">
       <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
         <span>{title}</span>
-        <span className="text-accent-dark">{icon}</span>
+        <span className="text-primary">{icon}</span>
       </div>
-      <div className="text-2xl font-bold text-primary">{value}</div>
+      <div className="text-2xl font-bold text-forest">{value}</div>
     </Card>
   );
 }

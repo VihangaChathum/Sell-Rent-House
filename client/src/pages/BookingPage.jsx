@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 
 export function BookingPage() {
   const [searchParams] = useSearchParams();
-  const { user, formatPrice, toast } = useApp();
+  const { user, formatPrice, toast, openAuthModal } = useApp();
   const [houses, setHouses] = useState([]);
 
   const [booking, setBooking] = useState({
@@ -61,7 +61,7 @@ export function BookingPage() {
     setSubmittingMsg(true);
     try {
       await apiRequest('/messages', { method: 'POST', body: JSON.stringify(quickMsg) });
-      toast({ title: 'Message sent!', description: 'Thank you for contacting NegomboRentals / Rent House.' });
+      toast({ title: 'Message sent!', description: 'Thank you for contacting RentHub.' });
       setQuickMsg(prev => ({ ...prev, message: '' }));
     } catch (err) {
       toast({ title: 'Error', description: err.message, type: 'error' });
@@ -72,7 +72,7 @@ export function BookingPage() {
 
   return (
     <div className="min-h-screen pb-16">
-      <section className="bg-gradient-to-r from-primary-dark via-primary to-primary-light text-white py-12">
+      <section className="bg-gradient-to-r from-forest-dark via-forest to-primary text-white py-12">
         <div className="container">
           <h1 className="font-heading text-3xl sm:text-4xl font-bold text-white">Book a Visit & Contact Us</h1>
           <p className="text-white/75 mt-2 max-w-2xl text-sm sm:text-base">
@@ -82,16 +82,25 @@ export function BookingPage() {
       </section>
 
       <div className="container mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Booking Form */}
         <Card className="lg:col-span-7">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-accent-dark" />
+              <Calendar className="h-5 w-5 text-primary" />
               Schedule a Property Visit
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleBooking} className="space-y-4">
+            {!user ? (
+              <div className="rounded-xl bg-mint-soft border border-border p-6 text-center space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Only signed-in users can book a property visit or submit rent/buy requests.
+                </p>
+                <Button variant="default" onClick={() => openAuthModal('login')}>
+                  Sign In / Register to Book
+                </Button>
+              </div>
+            ) : (
+              <form onSubmit={handleBooking} className="space-y-4">
               <div>
                 <Label>Select Property *</Label>
                 <Select
@@ -172,46 +181,48 @@ export function BookingPage() {
                 />
               </div>
 
-              <Button type="submit" variant="accent" size="lg" className="w-full" disabled={submittingBooking}>
+              <Button type="submit" variant="default" size="lg" className="w-full" disabled={submittingBooking}>
                 {submittingBooking ? 'Submitting...' : 'Submit Booking Request'}
               </Button>
             </form>
+            )}
           </CardContent>
         </Card>
 
-        {/* Contact Info + Quick Message */}
         <div className="lg:col-span-5 space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Office & Support</CardTitle>
+              <CardTitle>Contact Us</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
               <div className="flex items-start gap-3">
-                <MapPin className="h-5 w-5 text-accent-dark shrink-0 mt-0.5" />
+                <MapPin className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-primary">Address</div>
+                  <div className="font-semibold text-forest">Address</div>
                   <div className="text-muted-foreground">42 Beach Road, Negombo, Sri Lanka</div>
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <Phone className="h-5 w-5 text-accent-dark shrink-0 mt-0.5" />
+                <Phone className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-primary">Phone & WhatsApp</div>
+                  <div className="font-semibold text-forest">Phone & WhatsApp</div>
                   <div className="text-muted-foreground">+33 665 206 412 / +94 31 223 4567</div>
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <Mail className="h-5 w-5 text-accent-dark shrink-0 mt-0.5" />
+                <Mail className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-primary">Email</div>
-                  <div className="text-muted-foreground">indrajithhomelk@gmail.com</div>
+                  <div className="font-semibold text-forest">Email</div>
+                  <a href="mailto:vihangachathum@gmail.com" className="text-primary hover:underline">
+                    vihangachathum@gmail.com
+                  </a>
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <Clock className="h-5 w-5 text-accent-dark shrink-0 mt-0.5" />
+                <Clock className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-primary">Hours</div>
-                  <div className="text-muted-foreground">Monday – Sunday: 8:00 AM – 8:00 PM</div>
+                  <div className="font-semibold text-forest">Hours</div>
+                  <div className="text-muted-foreground">24/7 Online & Visit Scheduling</div>
                 </div>
               </div>
             </CardContent>
@@ -220,7 +231,7 @@ export function BookingPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
-                <MessageSquare className="h-5 w-5 text-accent-dark" />
+                <MessageSquare className="h-5 w-5 text-primary" />
                 Quick Message
               </CardTitle>
             </CardHeader>
@@ -245,7 +256,7 @@ export function BookingPage() {
                   onChange={e => setQuickMsg({ ...quickMsg, message: e.target.value })}
                   placeholder="How can we help you? *"
                 />
-                <Button type="submit" className="w-full" disabled={submittingMsg}>
+                <Button type="submit" variant="forest" className="w-full" disabled={submittingMsg}>
                   {submittingMsg ? 'Sending...' : 'Send Message'}
                 </Button>
               </form>

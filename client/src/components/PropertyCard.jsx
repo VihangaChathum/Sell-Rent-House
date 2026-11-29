@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Bath, BedDouble, Eye, Heart, MapPin, Maximize2, Sparkles } from 'lucide-react';
+import { Bath, BedDouble, Eye, Heart, MapPin, Maximize2 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,9 +12,9 @@ export function PropertyCard({ house }) {
   const isRent = (house.listing_type || 'rent') === 'rent';
 
   return (
-    <Card className="group overflow-hidden border-border/80 bg-white hover:shadow-lg hover:-translate-y-1 transition-all duration-300 flex flex-col">
+    <Card className="group overflow-hidden border-border bg-white hover:shadow-lg hover:border-primary/35 hover:-translate-y-1 transition-all duration-300 flex flex-col">
       {/* Image Header */}
-      <div className="relative aspect-[16/10] overflow-hidden bg-secondary">
+      <div className="relative aspect-[16/10] overflow-hidden bg-mint-soft">
         <Link to={`/house-details?id=${house.id}`} className="block h-full w-full">
           <img
             src={thumbnail}
@@ -31,19 +31,13 @@ export function PropertyCard({ house }) {
           ) : house.status === 'sold' ? (
             <Badge variant="destructive">{t('soldBadge')}</Badge>
           ) : (
-            <Badge variant={isRent ? 'default' : 'accent'}>
+            <Badge variant={isRent ? 'default' : 'forest'}>
               {isRent ? t('forRent') : t('forSale')}
-            </Badge>
-          )}
-          {Boolean(house.is_featured) && (
-            <Badge variant="accent" className="shadow-sm">
-              <Sparkles className="h-3 w-3" />
-              {t('featuredBadge')}
             </Badge>
           )}
         </div>
 
-        {/* Top-right Favorite */}
+        {/* Top-right Favorite on Card */}
         <button
           type="button"
           onClick={e => {
@@ -53,8 +47,8 @@ export function PropertyCard({ house }) {
           aria-label="Toggle favorite"
           className={`absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-md transition-all shadow-sm ${
             isFav
-              ? 'bg-red-500 text-white scale-105'
-              : 'bg-white/90 text-primary hover:bg-white hover:text-red-500'
+              ? 'bg-destructive text-white scale-105'
+              : 'bg-white/90 text-forest hover:bg-white hover:text-destructive'
           }`}
         >
           <Heart className={`h-4 w-4 ${isFav ? 'fill-current' : ''}`} />
@@ -62,7 +56,7 @@ export function PropertyCard({ house }) {
 
         {/* Bottom-left Property Type */}
         <div className="absolute bottom-3 left-3">
-          <span className="rounded-md bg-primary-dark/75 backdrop-blur-sm px-2.5 py-1 text-[11px] font-medium text-white">
+          <span className="rounded-md bg-white/90 backdrop-blur-sm px-2.5 py-1 text-[11px] font-semibold text-forest shadow-sm">
             {house.property_type || 'House'}
           </span>
         </div>
@@ -72,18 +66,18 @@ export function PropertyCard({ house }) {
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground mb-1.5">
           <span className="flex items-center gap-1 truncate">
-            <MapPin className="h-3.5 w-3.5 text-accent-dark shrink-0" />
+            <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
             <span className="truncate">{house.location || `${house.city || 'Negombo'}, Sri Lanka`}</span>
           </span>
           {house.views > 0 && (
             <span className="flex items-center gap-1 shrink-0 text-[11px]">
-              <Eye className="h-3 w-3" /> {house.views}
+              <Eye className="h-3 w-3 text-primary" /> {house.views}
             </span>
           )}
         </div>
 
         <Link to={`/house-details?id=${house.id}`}>
-          <h3 className="font-heading text-lg font-semibold text-primary group-hover:text-accent-dark transition-colors line-clamp-1">
+          <h3 className="font-heading text-lg font-semibold text-forest group-hover:text-primary transition-colors line-clamp-1">
             {house.title}
           </h3>
         </Link>
@@ -92,37 +86,37 @@ export function PropertyCard({ house }) {
           {house.description}
         </p>
 
-        {/* Key Specs */}
-        <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-secondary/50 px-3 py-2 text-xs font-medium text-primary">
+        {/* Key Specs (Mint Green light surface + Emerald icons) */}
+        <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-mint-soft px-3 py-2 text-xs font-medium text-forest">
           <div className="flex items-center gap-1.5">
-            <BedDouble className="h-3.5 w-3.5 text-accent-dark shrink-0" />
+            <BedDouble className="h-3.5 w-3.5 text-primary shrink-0" />
             <span>
               {house.bedrooms || 0} {t('beds')}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <Bath className="h-3.5 w-3.5 text-accent-dark shrink-0" />
+            <Bath className="h-3.5 w-3.5 text-primary shrink-0" />
             <span>
               {house.bathrooms || 0} {t('baths')}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <Maximize2 className="h-3.5 w-3.5 text-accent-dark shrink-0" />
+            <Maximize2 className="h-3.5 w-3.5 text-primary shrink-0" />
             <span>
               {house.house_size ? `${Number(house.house_size).toLocaleString()} ${t('sqft')}` : 'Spacious'}
             </span>
           </div>
         </div>
 
-        {/* Footer Price & CTA */}
+        {/* Footer Price & Primary Emerald CTA */}
         <div className="mt-4 pt-3.5 border-t border-border flex items-center justify-between gap-2">
           <div>
-            <div className="text-lg font-bold text-primary leading-tight">
+            <div className="text-lg font-bold text-forest leading-tight">
               {formatPrice(house.price, house.currency || 'USD')}
               {isRent && <span className="text-xs font-normal text-muted-foreground"> {t('perMonth')}</span>}
             </div>
             {Boolean(house.price_negotiable) && (
-              <span className="text-[11px] font-medium text-emerald-700">{t('negotiable')}</span>
+              <span className="text-[11px] font-medium text-success">{t('negotiable')}</span>
             )}
           </div>
           <Link to={`/house-details?id=${house.id}`}>

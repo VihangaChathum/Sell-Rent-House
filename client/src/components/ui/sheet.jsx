@@ -9,7 +9,7 @@ const SheetClose = DialogPrimitive.Close;
 
 const SheetContent = React.forwardRef(({ side = 'right', className, children, ...props }, ref) => (
   <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-primary-dark/60 backdrop-blur-sm" />
+    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-forest-dark/60 backdrop-blur-sm" />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
@@ -21,7 +21,7 @@ const SheetContent = React.forwardRef(({ side = 'right', className, children, ..
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-md p-1.5 text-muted-foreground hover:bg-secondary">
+      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-md p-1.5 text-muted-foreground hover:bg-mint-soft">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
@@ -35,7 +35,7 @@ const SheetHeader = ({ className, ...props }) => (
 );
 
 const SheetTitle = React.forwardRef(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title ref={ref} className={cn('font-heading text-lg font-semibold text-primary', className)} {...props} />
+  <DialogPrimitive.Title ref={ref} className={cn('font-heading text-lg font-semibold text-forest', className)} {...props} />
 ));
 SheetTitle.displayName = 'SheetTitle';
 

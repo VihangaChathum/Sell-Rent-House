@@ -40,10 +40,10 @@ export function FavoritesPage() {
 
   return (
     <div className="min-h-screen pb-16">
-      <section className="bg-primary text-white py-10">
+      <section className="bg-forest text-white py-10">
         <div className="container">
           <h1 className="font-heading text-3xl font-bold text-white flex items-center gap-3">
-            <Heart className="h-7 w-7 text-accent fill-accent" />
+            <Heart className="h-7 w-7 text-primary-light fill-primary-light" />
             {t('navFavorites')}
           </h1>
           <p className="text-white/75 mt-1 text-sm">Properties you have shortlisted to compare and book.</p>
@@ -60,12 +60,12 @@ export function FavoritesPage() {
         ) : houses.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-white p-14 text-center">
             <Heart className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-            <h2 className="font-heading text-xl font-semibold text-primary">No saved properties yet</h2>
+            <h2 className="font-heading text-xl font-semibold text-forest">No saved properties yet</h2>
             <p className="text-sm text-muted-foreground mt-1">
               Tap the heart icon on any listing to save it here.
             </p>
             <Link to="/houses">
-              <Button variant="accent" className="mt-5">
+              <Button variant="default" className="mt-5">
                 Explore Properties
               </Button>
             </Link>

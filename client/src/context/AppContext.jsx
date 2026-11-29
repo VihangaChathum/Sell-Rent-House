@@ -20,6 +20,17 @@ export function AppProvider({ children }) {
   });
   const [toasts, setToasts] = useState([]);
 
+  // Global Auth Popup State
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalTab, setAuthModalTab] = useState('login');
+  const [authRedirect, setAuthRedirect] = useState(null);
+
+  const openAuthModal = useCallback((tab = 'login', redirect = null) => {
+    setAuthModalTab(tab);
+    setAuthRedirect(redirect);
+    setAuthModalOpen(true);
+  }, []);
+
   const toast = useCallback(({ title, description, type = 'success' }) => {
     const id = Date.now() + Math.random();
     setToasts(prev => [...prev, { id, title, description, type }]);
@@ -43,16 +54,12 @@ export function AppProvider({ children }) {
   }, []);
 
   const t = useCallback(
-    key => {
-      return TRANSLATIONS[language]?.[key] || TRANSLATIONS.en[key] || key;
-    },
+    key => TRANSLATIONS[language]?.[key] || TRANSLATIONS.en[key] || key,
     [language]
   );
 
   const formatPrice = useCallback(
-    (amount, fromCurrency = 'USD') => {
-      return formatMoney(amount, fromCurrency, currency);
-    },
+    (amount, fromCurrency = 'USD') => formatMoney(amount, fromCurrency, currency),
     [currency]
   );
 
@@ -86,7 +93,11 @@ export function AppProvider({ children }) {
   }, [loadFavorites]);
 
   useEffect(() => {
-    refreshUser();
+    if (window.location.port !== '4000') {
+      refreshUser();
+    } else {
+      setAuthLoading(false);
+    }
   }, [refreshUser]);
 
   const login = async (email, password) => {
@@ -172,6 +183,12 @@ export function AppProvider({ children }) {
         toasts,
         toast,
         dismissToast,
+        authModalOpen,
+        setAuthModalOpen,
+        authModalTab,
+        setAuthModalTab,
+        authRedirect,
+        openAuthModal,
       }}
     >
       {children}

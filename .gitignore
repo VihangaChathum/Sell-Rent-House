@@ -1,0 +1,4 @@
+# Frontend dev dependencies (run `npm install --prefix client` to rebuild client/)
+client/node_modules/
+.DS_Store
+*.log

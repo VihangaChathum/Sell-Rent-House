@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 36 33% 96%;
+    --foreground: 30 8% 16%;
+    --card: 0 0% 100%;
+    --card-foreground: 30 8% 16%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 30 8% 16%;
+    --primary: 221 45% 18%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 35 28% 91%;
+    --secondary-foreground: 221 45% 18%;
+    --muted: 35 28% 91%;
+    --muted-foreground: 27 6% 40%;
+    --accent: 40 50% 57%;
+    --accent-foreground: 220 52% 13%;
+    --destructive: 6 78% 57%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 35 22% 86%;
+    --input: 35 22% 84%;
+    --ring: 40 50% 57%;
+    --radius: 0.75rem;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #f8f6f3;
+    color: #2c2926;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Playfair Display', Georgia, serif;
+  }
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f8f6f3;
+}
+::-webkit-scrollbar-thumb {
+  background: #c8a45c80;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c8a45c;
+}

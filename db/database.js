@@ -9,9 +9,12 @@ const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const path = require('path');
 
-const DB_PATH = path.join(__dirname, '..', 'data', 'rentals.db');
+const IS_VERCEL = Boolean(process.env.VERCEL);
+const SEED_DB_PATH = path.join(__dirname, '..', 'data', 'rentals.db');
+const DB_PATH = IS_VERCEL ? '/tmp/rentals.db' : SEED_DB_PATH;
 
 let db = null;
+let initPromise = null;
 
 /**
  * Check if a column exists on a table.
@@ -51,17 +54,26 @@ function queryScalar(sql, params = []) {
  * Initialize the database – create tables, migrate columns, seed defaults.
  */
 async function init() {
-  const dataDir = path.dirname(DB_PATH);
-  if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+  if (db) return db;
+  if (initPromise) return initPromise;
 
-  const SQL = await initSqlJs();
+  initPromise = (async () => {
+    const dataDir = path.dirname(DB_PATH);
+    if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
 
-  if (fs.existsSync(DB_PATH)) {
-    const fileBuffer = fs.readFileSync(DB_PATH);
-    db = new SQL.Database(fileBuffer);
-  } else {
-    db = new SQL.Database();
-  }
+    const SQL = await initSqlJs({
+      locateFile: file => path.join(path.dirname(require.resolve('sql.js')), file),
+    });
+
+    if (fs.existsSync(DB_PATH)) {
+      const fileBuffer = fs.readFileSync(DB_PATH);
+      db = new SQL.Database(fileBuffer);
+    } else if (IS_VERCEL && fs.existsSync(SEED_DB_PATH)) {
+      const fileBuffer = fs.readFileSync(SEED_DB_PATH);
+      db = new SQL.Database(fileBuffer);
+    } else {
+      db = new SQL.Database();
+    }
 
   db.run('PRAGMA foreign_keys = ON');
 
@@ -214,16 +226,23 @@ async function init() {
   saveDb();
   console.log('✅ Database initialized successfully.');
   return db;
+  })();
+
+  return initPromise;
 }
 
 /**
- * Save database to disk.
+ * Save database to disk (or /tmp on Vercel).
  */
 function saveDb() {
   if (!db) return;
-  const data = db.export();
-  const buffer = Buffer.from(data);
-  fs.writeFileSync(DB_PATH, buffer);
+  try {
+    const data = db.export();
+    const buffer = Buffer.from(data);
+    fs.writeFileSync(DB_PATH, buffer);
+  } catch (err) {
+    console.warn('Warning: could not persist DB to disk:', err.message);
+  }
 }
 
 /**

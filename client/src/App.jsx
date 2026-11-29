@@ -36,9 +36,15 @@ function AdminMovedNotice() {
 }
 
 export default function App() {
-  const isAdminPort = typeof window !== 'undefined' && window.location.port === '4000';
+  const isLocalHost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  const isAdminMode =
+    typeof window !== 'undefined' &&
+    (window.location.port === '4000' ||
+      (!isLocalHost && (window.location.pathname === '/admin' || window.location.pathname === '/admin.html')));
 
-  if (isAdminPort) {
+  if (isAdminMode) {
     return (
       <BrowserRouter>
         <AppProvider>

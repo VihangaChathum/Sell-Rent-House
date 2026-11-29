@@ -9,6 +9,7 @@ import {
   FileText,
   Home,
   ImagePlus,
+  Link2,
   MapPin,
   Star,
   Trash2,
@@ -58,6 +59,7 @@ export function PostPropertyPage() {
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [imageUrlInput, setImageUrlInput] = useState('');
   const [loadingExisting, setLoadingExisting] = useState(isEditing);
 
   const [form, setForm] = useState({
@@ -166,21 +168,62 @@ export function PostPropertyPage() {
     }));
   };
 
+  const compressImageFile = file =>
+    new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1280;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(
+            blob => resolve(blob ? new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }) : file),
+            'image/jpeg',
+            0.78
+          );
+        };
+        img.onerror = () => resolve(file);
+        img.src = ev.target.result;
+      };
+      reader.onerror = () => resolve(file);
+      reader.readAsDataURL(file);
+    });
+
   const handleFileUpload = async e => {
     const files = e.target.files;
     if (!files || !files.length) return;
     setUploading(true);
     try {
-      const res = await uploadImages(files);
+      const compressed = await Promise.all(Array.from(files).map(compressImageFile));
+      const res = await uploadImages(compressed);
       const uploaded = (res.files || []).map(f => ({ url: f.url, alt_text: form.title || 'Property photo' }));
       setForm(prev => ({ ...prev, images: [...prev.images, ...uploaded] }));
-      toast({ title: `${uploaded.length} image(s) uploaded!` });
+      toast({ title: `${uploaded.length} image(s) added!` });
     } catch (err) {
       toast({ title: 'Upload failed', description: err.message, type: 'error' });
     } finally {
       setUploading(false);
       e.target.value = '';
     }
+  };
+
+  const handleAddImageUrl = () => {
+    const url = imageUrlInput.trim();
+    if (!url) return;
+    if (!/^https?:\/\/.+/i.test(url) && !url.startsWith('/images/')) {
+      toast({ title: 'Invalid image link', description: 'Enter a valid https://... image URL.', type: 'error' });
+      return;
+    }
+    setForm(prev => ({
+      ...prev,
+      images: [...prev.images, { url, alt_text: form.title || 'Property photo' }],
+    }));
+    setImageUrlInput('');
+    toast({ title: 'Online image link added!' });
   };
 
   const setCoverImage = idx => {
@@ -646,6 +689,33 @@ export function PostPropertyPage() {
 
             {step === 5 && (
               <div className="space-y-6">
+                {/* Online Image Link Input */}
+                <div className="rounded-xl border border-border bg-white p-4 space-y-2.5">
+                  <Label htmlFor="imgUrlInput" className="flex items-center gap-1.5">
+                    <Link2 className="h-4 w-4 text-primary" />
+                    Add Online Image Link (Recommended for Cloud Hosting)
+                  </Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="imgUrlInput"
+                      type="url"
+                      value={imageUrlInput}
+                      onChange={e => setImageUrlInput(e.target.value)}
+                      placeholder="https://images.unsplash.com/photo-..."
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddImageUrl();
+                        }
+                      }}
+                    />
+                    <Button type="button" variant="default" onClick={handleAddImageUrl} className="shrink-0">
+                      Add Link
+                    </Button>
+                  </div>
+                </div>
+
+                {/* File Upload Dropzone */}
                 <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-primary/40 bg-mint-soft/50 p-8 text-center cursor-pointer hover:bg-mint-soft transition">
                   <Upload className="h-9 w-9 text-primary mb-2" />
                   <div className="font-semibold text-forest">

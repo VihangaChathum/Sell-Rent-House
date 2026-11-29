@@ -14,19 +14,22 @@ const router = express.Router();
 const { getDb, saveDb } = require('../db/database');
 const { signToken, authenticate, optionalAuth } = require('../middleware/auth');
 
+const IS_VERCEL = Boolean(process.env.VERCEL);
 const uploadDir = path.join(__dirname, '..', 'public', 'uploads', 'properties');
-if (!fs.existsSync(uploadDir)) {
+if (!IS_VERCEL && !fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadDir),
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname || '.jpg').toLowerCase();
-    const safeExt = ['.jpg', '.jpeg', '.png', '.webp'].includes(ext) ? ext : '.jpg';
-    cb(null, `prop-${Date.now()}-${Math.round(Math.random() * 1e6)}${safeExt}`);
-  },
-});
+const storage = IS_VERCEL
+  ? multer.memoryStorage()
+  : multer.diskStorage({
+      destination: (req, file, cb) => cb(null, uploadDir),
+      filename: (req, file, cb) => {
+        const ext = path.extname(file.originalname || '.jpg').toLowerCase();
+        const safeExt = ['.jpg', '.jpeg', '.png', '.webp'].includes(ext) ? ext : '.jpg';
+        cb(null, `prop-${Date.now()}-${Math.round(Math.random() * 1e6)}${safeExt}`);
+      },
+    });
 
 const upload = multer({
   storage,
@@ -456,11 +459,16 @@ router.post('/favorites/:houseId', authenticate, (req, res) => {
 
 router.post('/upload', authenticate, upload.array('images', 10), (req, res) => {
   try {
-    const files = (req.files || []).map(f => ({
-      url: `/uploads/properties/${f.filename}`,
-      filename: f.filename,
-      originalName: f.originalname,
-    }));
+    const files = (req.files || []).map(f => {
+      const url = IS_VERCEL && f.buffer
+        ? `data:${f.mimetype || 'image/jpeg'};base64,${f.buffer.toString('base64')}`
+        : `/uploads/properties/${f.filename}`;
+      return {
+        url,
+        filename: f.filename || f.originalname,
+        originalName: f.originalname,
+      };
+    });
     res.status(201).json({ success: true, files });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message || 'Failed to upload images.' });

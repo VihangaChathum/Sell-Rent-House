@@ -172,7 +172,7 @@ export function AdminPage() {
             </div>
             <h1 className="font-heading text-2xl font-bold text-white">Separate Admin Portal</h1>
             <p className="text-white/80 text-xs mt-1">
-              Isolated Administrator Control Center (Port 4000)
+              Isolated Administrator Control Center
             </p>
           </div>
           <CardContent className="p-6">
@@ -220,8 +220,8 @@ export function AdminPage() {
               <ShieldCheck className="h-5 w-5" />
             </span>
             <div>
-              <div className="text-mint text-[11px] font-bold uppercase tracking-widest">
-                Isolated Admin Port (4000)
+                            <div className="text-mint text-[11px] font-bold uppercase tracking-widest">
+                Isolated Admin Panel
               </div>
               <h1 className="font-heading text-2xl font-bold text-white">RentHub Admin Control Center</h1>
             </div>
@@ -319,7 +319,15 @@ export function AdminPage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1">
-                              <a href={`http://localhost:3000/house-details?id=${h.id}`} target="_blank" rel="noreferrer">
+                              <a
+                                href={
+                                  window.location.port === '4000'
+                                    ? `http://localhost:3000/house-details?id=${h.id}`
+                                    : `/house-details?id=${h.id}`
+                                }
+                                target="_blank"
+                                rel="noreferrer"
+                              >
                                 <Button size="icon" variant="ghost" title="Open on Marketplace">
                                   <Eye className="h-4 w-4" />
                                 </Button>

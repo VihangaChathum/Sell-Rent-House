@@ -93,7 +93,13 @@ export function AppProvider({ children }) {
   }, [loadFavorites]);
 
   useEffect(() => {
-    if (window.location.port !== '4000') {
+    const isAdminRoute =
+      window.location.port === '4000' ||
+      (window.location.hostname !== 'localhost' &&
+        window.location.hostname !== '127.0.0.1' &&
+        (window.location.pathname === '/admin' || window.location.pathname === '/admin.html'));
+
+    if (!isAdminRoute) {
       refreshUser();
     } else {
       setAuthLoading(false);
